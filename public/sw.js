@@ -1,4 +1,4 @@
-const CACHE_NAME = 'meaningful-conversations-cache-v2.7.0-b5';
+const CACHE_NAME = 'meaningful-conversations-cache-v2.7.0-b6';
 const APP_SHELL_URLS = [
   '/',
   '/index.html',
@@ -43,6 +43,20 @@ self.addEventListener('message', (event) => {
   }
 });
 
+function isNetworkOnlyRequest(request) {
+  // Never cache API or credentialed GETs — stale-while-revalidate left admin
+  // lists (e.g. /api/admin/users) stuck without newly registered users.
+  if (request.headers.has('Authorization')) {
+    return true;
+  }
+  try {
+    const { pathname } = new URL(request.url);
+    return pathname === '/api' || pathname.startsWith('/api/');
+  } catch {
+    return false;
+  }
+}
+
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') {
     return;
@@ -55,7 +69,13 @@ self.addEventListener('fetch', (event) => {
   } catch {
     return;
   }
-  // Use a stale-while-revalidate strategy for all GET requests.
+
+  if (isNetworkOnlyRequest(event.request)) {
+    event.respondWith(fetch(event.request));
+    return;
+  }
+
+  // Stale-while-revalidate for static/app-shell assets only.
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) => {
       return cache.match(event.request).then((response) => {
