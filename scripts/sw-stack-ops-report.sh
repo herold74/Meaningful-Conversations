@@ -70,6 +70,7 @@ log_line() {
 OVERALL=0
 DETAILS=""
 ACTIONS=()
+OPTIONAL_NOTES=()
 SUMMARY_PARITY="—"
 SUMMARY_NPM="—"
 SUMMARY_AUDIT="—"
@@ -86,6 +87,10 @@ bump_status() {
 
 add_action() {
   ACTIONS+=("[$1] $2 — $3")
+}
+
+add_optional() {
+  OPTIONAL_NOTES+=("$*")
 }
 
 _ops_http_code() {
@@ -165,14 +170,16 @@ build_package_table() {
     --slurpfile beout "$NPM_OUT_DIR/backend.json")
 
   if [[ "$major_rows" -gt 0 ]]; then
-    bump_status WARN
-    add_action "WARN" "$major_rows Major-Update(s) in Tabelle" "Neue Welle planen — kein Auto-Merge (Freitag-Workflow)"
+    add_optional "${major_rows} Feature/Major — eigene Welle, wenn du sie willst. Kein wöchentliches Muss und kein Auto-Merge."
   fi
-  if [[ "$qa_hoch" -gt 0 && "$patch_rows" -gt 0 ]]; then
-    add_action "Hinweis" "$qa_hoch Paket(e) mit QA=hoch + offenen Patches" "Regression vor Merge einplanen"
+  if [[ "$patch_rows" -gt 0 ]]; then
+    add_optional "${patch_rows} Patch/Minor — bei Gelegenheit bündeln, nicht jede Woche einspielen."
   fi
-  SUMMARY_NPM="${major_rows} Major, ${patch_rows} Patch/Minor"
-  [[ "$qa_hoch" -gt 0 ]] && SUMMARY_NPM+=", ${qa_hoch}× QA-hoch (offen)"
+  if [[ "$qa_hoch" -gt 0 && ( "$major_rows" -gt 0 || "$patch_rows" -gt 0 ) ]]; then
+    add_optional "${qa_hoch} Paket(e) mit QA=hoch und offenem Update — Regression erst, wenn diese Welle wirklich drankommt."
+  fi
+  SUMMARY_NPM="${major_rows} Feature/Major (optional), ${patch_rows} Patch/Minor (optional)"
+  [[ "$qa_hoch" -gt 0 ]] && SUMMARY_NPM+=", ${qa_hoch}× QA-hoch"
 }
 
 check_deploy_parity() {
@@ -281,7 +288,7 @@ check_npm_stack() {
     while IFS= read -r line; do append "$line"; done <"$npm_log"
     if grep -qiE 'critical|high' "$npm_log" && grep -qi 'vulnerabilit' "$npm_log"; then
       bump_status WARN
-      add_action "WARN" "npm audit high/critical" "P0 — Patch-PR nach Plan"
+      add_action "WARN" "npm audit high/critical (Security, Pflicht)" "P0 — nur diese Lücken patchen, nicht die Feature-Majors aus der Tabelle"
       SUMMARY_AUDIT="WARN"
     else
       SUMMARY_AUDIT="OK"
@@ -304,12 +311,21 @@ build_report() {
   body+="Plan: PLANS/software-stack-update-plan.md (laufende npm-Updates, Wellen W1–W6 abgeschlossen)"$'\n\n'
   body+="Gesamtstatus: ${STATUS_LABEL} — ${host_line} — ${ts}"$'\n\n'
   body+="${PACKAGE_TABLE}"$'\n\n'
-  body+="HANDLUNG ERFORDERLICH"$'\n'
+  body+="HANDLUNG ERFORDERLICH (nur Security und Ausfälle)"$'\n'
   if [[ ${#ACTIONS[@]} -eq 0 ]]; then
-    body+="Keine — nur Patch-Bündel oder bewusst warten."$'\n\n'
+    body+="Keine. Offene Feature- und Patch-Updates stehen unten und sind kein wöchentliches Muss."$'\n\n'
   else
     local i=1 a
     for a in "${ACTIONS[@]}"; do body+="${i}. ${a}"$'\n'; i=$((i + 1)); done
+    body+=$'\n'
+  fi
+
+  body+="OPTIONAL — Feature- und Patch-Updates (kein Muss)"$'\n'
+  if [[ ${#OPTIONAL_NOTES[@]} -eq 0 ]]; then
+    body+="Keine."$'\n\n'
+  else
+    local note
+    for note in "${OPTIONAL_NOTES[@]}"; do body+="• ${note}"$'\n'; done
     body+=$'\n'
   fi
 

@@ -332,35 +332,104 @@ check_disk() {
   fi
 }
 
+# Unique advisory ids whose second column matches kind_re. $2 is updateinfo list text.
+_patch_notice_ids() {
+  local kind_re="$1" text="$2"
+  printf '%s\n' "$text" | awk -v re="$kind_re" '
+    $1 ~ /^(ALSA|RHSA|RHBA|RHEA|FEDORA)-/ && $2 ~ re { print $1 }
+  ' | sort -u
+}
+
+_patch_line_count() {
+  local text="$1"
+  if [[ -z "$text" ]]; then
+    echo 0
+    return
+  fi
+  printf '%s\n' "$text" | grep -c . || true
+}
+
+_append_patch_bucket() {
+  local title="$1" text="$2" limit="${3:-8}" n shown=0 line
+  n=$(_patch_line_count "$text")
+  [[ "$n" -eq 0 ]] && return 0
+  append "${title} (${n}):"
+  while IFS= read -r line; do
+    [[ -z "$line" ]] && continue
+    shown=$((shown + 1))
+    if [[ "$shown" -le "$limit" ]]; then
+      append "  $line"
+    fi
+  done <<<"$text"
+  if [[ "$n" -gt "$limit" ]]; then
+    append "  ... ($((n - limit)) weitere, nicht einzeln Pflicht)"
+  fi
+}
+
 check_patches() {
-  section "Security patches (report only)"
+  section "Patches (kritische Security vs Feature)"
+  append "Pflicht ist nur Security Critical/Important. Feature-Patches und Bugfixes sind kein wöchentliches Muss."
   if command -v apt-get >/dev/null; then
     export DEBIAN_FRONTEND=noninteractive
-    local sim
-    sim=$(apt-get -s upgrade 2>/dev/null | grep -E '^Inst' | grep -Ei 'security|important' || true)
-    if [[ -n "$sim" ]]; then
-      append "$sim"
+    local all sec feat sec_n feat_n
+    all=$(apt-get -s upgrade 2>/dev/null | grep -E '^Inst ' || true)
+    sec=$(printf '%s\n' "$all" | grep -Ei '[-/]security' || true)
+    feat=$(printf '%s\n' "$all" | grep -Eiv '[-/]security' || true)
+    # Drop a lone empty line from grep -v on empty input.
+    [[ -z "${all//[$'\n']/}" ]] && feat=""
+    sec_n=$(_patch_line_count "$sec")
+    feat_n=$(_patch_line_count "$feat")
+    _append_patch_bucket "Security (apt, Pflicht)" "$sec" 12
+    _append_patch_bucket "Feature und sonstige Pakete (apt, kein Muss)" "$feat" 8
+    if [[ "$sec_n" -gt 0 ]]; then
       bump_status WARN
-      SUMMARY_PATCHES="WARN (apt security updates)"
-      add_action "WARN" "Security-Updates (apt) ausstehend" "SSH: apt-get upgrade (HTIL + Wartungsfenster); nicht automatisch per Cron"
+      SUMMARY_PATCHES="WARN (${sec_n} apt Security; ${feat_n} Feature kein Muss)"
+      add_action "WARN" "apt-Security: ${sec_n}" "Nur diese im Wartungsfenster (HTIL, kein Auto-Upgrade). Feature-Patches: ${feat_n} — kein wöchentliches Muss."
     else
-      append "No pending security/important apt upgrades."
-      SUMMARY_PATCHES="OK (keine apt security)"
+      SUMMARY_PATCHES="OK (0 apt Security; ${feat_n} Feature kein Muss)"
+      [[ "$feat_n" -eq 0 ]] && append "Keine ausstehenden apt-Updates."
     fi
   elif command -v dnf >/dev/null; then
-    local sec_lines count
-    sec_lines=$(dnf check-update --security -q 2>/dev/null | grep -E '^[[:alnum:]]' || true)
-    count=$(echo "$sec_lines" | grep -c . || true)
-    if [[ "${count:-0}" -gt 0 ]]; then
-      append "${count} security package(s) available:"
-      while IFS= read -r l; do append "  $l"; done < <(echo "$sec_lines" | head -n 15)
-      [[ "$count" -gt 15 ]] && append "  ... ($(( count - 15 )) more)"
+    local info crit imp feat bug modlow other
+    local crit_n imp_n feat_n bug_n mod_n other_n
+    if ! info=$(dnf updateinfo list -q 2>/dev/null); then
+      append "dnf updateinfo list fehlgeschlagen."
       bump_status WARN
-      SUMMARY_PATCHES="WARN ($count dnf security)"
-      add_action "WARN" "$count DNF-Security-Updates" "SSH: dnf check-update --security; Patch-Fenster mit Banner planen (HTIL, kein Auto-dnf)"
+      SUMMARY_PATCHES="WARN (dnf updateinfo fehlgeschlagen)"
+      add_action "WARN" "Patch-Check fehlgeschlagen" "SSH: dnf updateinfo list; Netzwerk/Repos prüfen"
+      return
+    fi
+    crit=$(_patch_notice_ids '^Critical' "$info")
+    imp=$(_patch_notice_ids '^Important' "$info")
+    feat=$(_patch_notice_ids '^[Ee]nhancement|^[Nn]ewpackage' "$info")
+    bug=$(_patch_notice_ids '^[Bb]ugfix' "$info")
+    modlow=$(_patch_notice_ids '^Moderate|^Low' "$info")
+    other=$(printf '%s\n' "$info" | awk '
+      $1 ~ /^(ALSA|RHSA|RHBA|RHEA|FEDORA)-/ &&
+      $2 !~ /^Critical/ && $2 !~ /^Important/ && $2 !~ /^Moderate/ && $2 !~ /^Low/ &&
+      $2 !~ /^[Ee]nhancement/ && $2 !~ /^[Nn]ewpackage/ && $2 !~ /^[Bb]ugfix/ { print $1 }
+    ' | sort -u)
+    crit_n=$(_patch_line_count "$crit")
+    imp_n=$(_patch_line_count "$imp")
+    feat_n=$(_patch_line_count "$feat")
+    bug_n=$(_patch_line_count "$bug")
+    mod_n=$(_patch_line_count "$modlow")
+    other_n=$(_patch_line_count "$other")
+    _append_patch_bucket "Security Critical (Pflicht)" "$crit" 12
+    _append_patch_bucket "Security Important (Pflicht, nächstes Fenster)" "$imp" 12
+    _append_patch_bucket "Feature-Patches (Enhancement, kein Muss)" "$feat" 8
+    _append_patch_bucket "Bugfix (kein Muss)" "$bug" 8
+    _append_patch_bucket "Security Moderate/Low (kein wöchentliches Muss)" "$modlow" 8
+    _append_patch_bucket "Sonstige Advisories (kein Muss)" "$other" 8
+    if [[ "$crit_n" -gt 0 || "$imp_n" -gt 0 ]]; then
+      bump_status WARN
+      SUMMARY_PATCHES="WARN (${crit_n} Critical, ${imp_n} Important; ${feat_n} Feature kein Muss)"
+      add_action "WARN" "Security: ${crit_n} Critical, ${imp_n} Important" "Nur diese Advisories im Wartungsfenster (HTIL, kein Auto-dnf). Feature-Patches: ${feat_n} — kein wöchentliches Muss."
     else
-      append "No pending security updates (dnf check-update --security)."
-      SUMMARY_PATCHES="OK (keine dnf security)"
+      SUMMARY_PATCHES="OK (0 Critical/Important; ${feat_n} Feature, ${bug_n} Bugfix, ${mod_n} Moderate/Low — kein Muss)"
+      if [[ "$feat_n" -eq 0 && "$bug_n" -eq 0 && "$mod_n" -eq 0 && "$other_n" -eq 0 ]]; then
+        append "Keine ausstehenden Advisories."
+      fi
     fi
   else
     append "Patch check skipped (no apt/dnf)"
