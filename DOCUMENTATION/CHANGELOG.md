@@ -3,6 +3,47 @@
 All notable releases of Meaningful Conversations are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [SemVer](https://semver.org/).
 
+## [2.7.0] - 2026-11-17
+
+Current application version. Bumped for the local and staging train; the 2026-11-17 note recorded that App Store and production were still on 2.6.0 until an explicit production release. Line includes fixes through build 7 (2026-12-04).
+
+### Fixed
+- Service worker no longer caches API GET responses
+- Production 502 when the nginx frontend upstream IP drifts
+- Watchdog force-recreate no longer wedges Podman pod backends
+- Boot waits for backend health before rewriting nginx upstreams
+
+### Changed
+- Dependency bumps on the backend line: `@mistralai/mistralai`, `axios`, `express-rate-limit`, `marked`, `dotenv`
+- Ops mail: cron health probe, urgent mail when production is impaired
+- Production promote stays a human decision; a same-version restart does not pull a new release
+
+## [2.6.0] - 2026-09-04
+
+The Connector, then the rest of the 2.6.0 line through 2026-11-17 (before the 2.7.0 bump).
+
+### Added
+- **The Connector:** five everyday vignettes, text or voice, persona role guard, five-dimension radar, optional E2EE save into the personality profile, Coach Practice cross-sell for high scorers
+- Connector tile under Kommunikation (guests see a register call-to-action)
+- In-app user guide brought in line with 2.6.0
+
+### Changed
+- Backend on Express 5; frontend build on Vite 8
+- DPC injection compacted; default Mistral chat model set to medium
+- Copy frames connection skills as learnable (no natural-talent claim)
+
+## [2.5.7] - 2026-08-13
+
+App Store resubmission after the 2.5.6 rejection.
+
+### Changed
+- Upgrade-code redemption removed from the iOS app (Guideline 3.1.1); digital unlock is in-app purchase only
+- RevenueCat initializes earlier; pre-archive IAP check added
+- Crisis helplines curated for AT, DE, CH, and CA
+
+### Fixed
+- Mistral transcript evaluation JSON failures
+
 ## [2.5.6] - 2026-08-09
 
 Premium+, Coach Practice polish, EU AI Act transparency, voice/STT/TTS stability, and UX refinements across Intent Picker, User Guide, and formatting help.
@@ -27,6 +68,57 @@ Premium+, Coach Practice polish, EU AI Act transparency, voice/STT/TTS stability
 - TTS greeting on server mode without waiting for browser `voices`
 - STT desktop pause fragment capture (`webSpeechResultProcessing`)
 
+## [2.5.5] - 2026-08-05
+
+Voice-mode resilience and the start of EU AI Act transparency.
+
+### Fixed
+- Desktop speech-to-text keeps the transcript across pauses
+- Piper ONNX recovery for awkward chunks; `speakFallbackRef` typing fix
+- Practice coachee role guard against coach-language drift
+
+### Added
+- EU AI Act transparency on bot selection, disclaimer, and export marking (phases 2–3, partial)
+
+## [2.5.4] - 2026-08-04
+
+Practice setup polish, signature voice, and TTS rate limits. App Store screenshot set for this version.
+
+### Changed
+- Coach Practice setup: one accordion section open at a time; completion pills show the best score
+- Dedicated TTS rate limit (100/min) on staging and production; global limiter skipped in dev
+
+### Fixed
+- Signature voice for female practice coachees (server TTS uses backend gender mapping)
+- German phonetic dictionary: “Session” spoken as “Seschn”
+
+## [2.5.3] - 2026-08-04
+
+Coach Practice session flow and transcript controls.
+
+### Added
+- Separate contracting scenarios, progress pills, on-demand phase 2 with a reminder
+- Manual transcript delete
+
+### Changed
+- Privacy copy: server-side practice transcripts are not end-to-end encrypted
+
+## [2.5.2] - 2026-08-04
+
+Coach Practice voice fixes and transcript download.
+
+## [2.5.1] - 2026-08-03
+
+App Store submission prep.
+
+### Added
+- Review-account script for Premium+ reviewer access
+- App Store metadata refresh (ManualMode, Premium+, review notes)
+
+### Fixed
+- Coach Practice voice capture; session transcripts persisted
+- Contracting phase, phase-2 picker, gender-matched coachee TTS
+
 ## [2.5.0] - 2026-07-28
 
 AI SDK majors on staging, Practice region routing, regression harness hardening, Admin mobile polish.
@@ -45,6 +137,33 @@ AI SDK majors on staging, Practice region routing, regression harness hardening,
 - Practice Gemini regression falsely using Mistral coachee when region was forced to US
 - Truncated adaptive-coach lines causing Practice score collapses (esp. `relationship-boundary`)
 
+## [2.4.3] - 2026-07-28
+
+Coaching close signals, advice consent, and LLM SDK majors on this line.
+
+### Changed
+- Session-ending guardrails for Sam, Gabrielle, Mike, Max, and Ava
+- Gabrielle asks before offering tips when the client is stuck
+- `@google/genai` v2 and `@mistralai/mistralai` v2 (ESM dynamic import)
+
+## [2.4.2] - 2026-07-27
+
+Headless regression harness.
+
+### Added
+- Classic and practice CLI runners with separate test and compare steps
+- Run storage under `runs/`; offline compare as the primary workflow
+- Gemini and Mistral reference baselines
+- iOS staging API target for Xcode test builds
+
+## [2.4.1] - 2026-07-27
+
+Practice Lab regression and Bot Selection polish.
+
+### Added
+- Adaptive coach-turn regression (baseline snapshot compare) in place of smoke/golden scripts
+- Seasonal session rings and section pills on Bot Selection
+
 ## [2.4.0] - 2026-07-27
 
 Trademark-neutral method taxonomy, Sam coach rename, and alias resolution for legacy IDs.
@@ -58,6 +177,16 @@ Trademark-neutral method taxonomy, Sam coach rename, and alias resolution for le
 
 ### Added
 - `scripts/git-filter-repo-replacements.txt` (for post-legal-review history scrub — not yet run)
+- Hard/Live unlocks per method–scenario pair; legacy bot and framework ID aliases kept for older clients
+- Collapsible setup info on Coach Practice
+
+## [2.3.6] - 2026-07-27
+
+Method-first practice evaluation.
+
+### Changed
+- Session-flow rubrics for all 12 coaching methods; a perfect 10/10 requires a coherent flow (otherwise capped at 9)
+- Custom avatars for Steve, Gabrielle, and Mike
 
 ## [2.3.5] - 2026-07-27
 
@@ -184,6 +313,21 @@ Mistral chat resilience for local dev and EU-region deployments.
 
 ---
 
+[2.7.0]: https://github.com/herold74/Meaningful-Conversations/releases/tag/v2.7.0
+[2.6.0]: https://github.com/herold74/Meaningful-Conversations/releases/tag/v2.6.0
+[2.5.7]: https://github.com/herold74/Meaningful-Conversations/releases/tag/v2.5.7
+[2.5.6]: https://github.com/herold74/Meaningful-Conversations/releases/tag/v2.5.6
+[2.5.5]: https://github.com/herold74/Meaningful-Conversations/releases/tag/v2.5.5
+[2.5.4]: https://github.com/herold74/Meaningful-Conversations/releases/tag/v2.5.4
+[2.5.3]: https://github.com/herold74/Meaningful-Conversations/releases/tag/v2.5.3
+[2.5.2]: https://github.com/herold74/Meaningful-Conversations/releases/tag/v2.5.2
+[2.5.1]: https://github.com/herold74/Meaningful-Conversations/releases/tag/v2.5.1
+[2.5.0]: https://github.com/herold74/Meaningful-Conversations/releases/tag/v2.5.0
+[2.4.3]: https://github.com/herold74/Meaningful-Conversations/releases/tag/v2.4.3
+[2.4.2]: https://github.com/herold74/Meaningful-Conversations/releases/tag/v2.4.2
+[2.4.1]: https://github.com/herold74/Meaningful-Conversations/releases/tag/v2.4.1
+[2.4.0]: https://github.com/herold74/Meaningful-Conversations/releases/tag/v2.4.0
+[2.3.6]: https://github.com/herold74/Meaningful-Conversations/releases/tag/v2.3.6
 [2.3.5]: https://github.com/herold74/Meaningful-Conversations/releases/tag/v2.3.5
 [2.3.1]: https://github.com/herold74/Meaningful-Conversations/releases/tag/v2.3.1
 [2.3.0]: https://github.com/herold74/Meaningful-Conversations/releases/tag/v2.3.0
